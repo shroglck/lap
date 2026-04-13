@@ -827,6 +827,41 @@ _CONFIGS = [
         num_train_steps=40_001,
         ema_schedule_choice=EmaScheduleChoice(kind="cosine_delayed", start_step=1000),
     ),
+
+    TrainConfig(
+        name="lap_aloha",
+        model=lap_config.LAPConfig(
+            action_dim=14,  # ALOHA action dim is 14 (7 for each arm)
+            action_horizon=10,
+            max_token_len=180,
+            enable_action_training=True,
+            stop_action_to_vlm_grad=False,
+            language_loss_weight=0.4,
+            enable_image_augmentation=False,
+        ),
+        data=RLDSDataConfig(
+            shuffle_buffer_size=100000,
+            repo_id="physical-intelligence/aloha_pen_uncap_diverse",
+            asset_id="trossen",
+            val_fraction=0.0,
+            # We assume it has been converted to RLDS, so we use rlds_data_dir at train time
+        ),
+        lr_schedule=_optimizer.CosineDecaySchedule(
+            warmup_steps=1000,
+            peak_lr=5e-5,
+            decay_steps=40_000,
+            decay_lr=5e-5,
+        ),
+        weight_loader=weight_loaders.WeightLoaderChoice(
+            kind="checkpoint",
+            params_path="checkpoints/lap/params",
+        ),
+        save_interval=2000,
+        keep_period=2000,
+        num_train_steps=40_001,
+        batch_size=256,
+        ema_schedule_choice=EmaScheduleChoice(kind="constant"),
+    ),
     *upstream_config._CONFIGS,  # noqa: SLF001
 ]
 
