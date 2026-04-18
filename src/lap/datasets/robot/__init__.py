@@ -9,6 +9,7 @@ from lap.datasets.robot.oxe_datasets import DobbeDataset
 from lap.datasets.robot.oxe_datasets import LiberoDataset
 from lap.datasets.robot.oxe_datasets import NavigationDataset
 from lap.datasets.robot.oxe_datasets import SingleOXEDataset
+from lap.datasets.robot.lance_dataset import LanceRobotDataset
 
 __all__ = [
     "DobbeDataset",
@@ -17,4 +18,5 @@ __all__ = [
     "LiberoDataset",
     "NavigationDataset",
     "SingleOXEDataset",
+    "LanceRobotDataset",
 ]

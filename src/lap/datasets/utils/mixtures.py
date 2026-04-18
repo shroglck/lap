@@ -48,4 +48,7 @@ OXE_NAMED_MIXTURES: dict[str, list[tuple[str, float]]] = {
     "droid": [
         ("droid", 1.0),
     ],
+    "lance": [
+        ("lance", 1.0),
+    ],
 }
