@@ -318,6 +318,9 @@ class LAPGemma3(LAP):
         self,
         prefix_mask: at.Bool[at.Array, "b s"],
         observation: CoTObservation | Observation,
+        *,
+        train: bool = False,
+        attend_rng: at.KeyArrayLike | None = None,
     ) -> at.Bool[at.Array, "b s"]:
         """Build prefix mask for action attention, excluding langact tokens.
 
@@ -327,8 +330,20 @@ class LAPGemma3(LAP):
         """
         if observation.tokenized_langact_mask is None:
             return prefix_mask
+
+        batch_size = prefix_mask.shape[0]
+        attend_mask = jnp.zeros((batch_size, 1), dtype=bool)
+        if train and self.action_expert_attend_langact_prob > 0.0 and attend_rng is not None:
+            if self.action_expert_attend_langact_type == "batch":
+                attend_mask = jax.random.bernoulli(attend_rng, self.action_expert_attend_langact_prob, (1, 1))
+                attend_mask = jnp.broadcast_to(attend_mask, (batch_size, 1))
+            else:
+                attend_mask = jax.random.bernoulli(attend_rng, self.action_expert_attend_langact_prob, (batch_size, 1))
+
+        effective_langact_mask = jnp.logical_and(observation.tokenized_langact_mask, jnp.logical_not(attend_mask))
+
         # Return True for images + prompt (non-langact), False for langact
-        return jnp.logical_and(prefix_mask, jnp.logical_not(observation.tokenized_langact_mask))
+        return jnp.logical_and(prefix_mask, jnp.logical_not(effective_langact_mask))
 
     # ============ Override: compute_loss hook ============
 
