@@ -114,7 +114,10 @@ def init_tpu(config: _config.TrainConfig):
         except Exception:
             return False
 
-    if config.fsdp_devices > 8 or "TPU_WORKER_HOSTNAMES" in os.environ:
+    _on_tpu = any(
+        os.environ.get(v) for v in ("TPU_WORKER_HOSTNAMES", "TPU_WORKER_ID", "TPU_NAME", "TPU_ACCELERATOR_TYPE")
+    ) or os.path.exists("/dev/accel0") or os.path.exists("/dev/vfio/0")
+    if config.fsdp_devices > 8 or _on_tpu:
         jax.distributed.initialize()
     # os.environ["CURL_CA_BUNDLE"] = (
     #     "/etc/pki/tls/certs/ca-bundle.crt"  # Ensure the CA bundle is set for SSL verification
