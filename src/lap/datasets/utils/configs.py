@@ -277,6 +277,13 @@ OXE_DATASET_CONFIGS = {
         "state_encoding": StateEncoding.POS_EULER,
         "action_encoding": ActionEncoding.EEF_POS,
     },
+    "aloha_sim_transfer_cube_human": {
+        "image_obs_keys": {"primary": "top_image", "secondary": None, "wrist": None},
+        "depth_obs_keys": {"primary": None, "secondary": None, "wrist": None},
+        "state_obs_keys": ["state"],  # 14D bimanual joint positions
+        "state_encoding": StateEncoding.JOINT_BIMANUAL,
+        "action_encoding": ActionEncoding.JOINT_POS_BIMANUAL,
+    },
     "sample_r1_lite": {
         "image_obs_keys": {
             "primary": "image_camera_head",
@@ -517,6 +524,12 @@ OXE_DATASET_METADATA = {
         "control_frequency": 15,
         "language_annotations": "Natual detailed instructions",
         "robot_morphology": "Single Arm",
+        "has_suboptimal": "No",
+    },
+    "aloha_sim_transfer_cube_human": {
+        "control_frequency": 50,
+        "language_annotations": "Simple task instruction",
+        "robot_morphology": "Bi-Manual",
         "has_suboptimal": "No",
     },
 }

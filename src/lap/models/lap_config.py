@@ -27,6 +27,8 @@ class LAPConfig(_model.BaseModelConfig):
 
     # Set the model specific defaults.
     action_dim: int = 7
+    # State dim; when None, falls back to action_dim (preserves legacy behavior).
+    state_dim: int | None = None
     action_horizon: int = 16
     max_token_len: int = 220
 
@@ -78,6 +80,8 @@ class LAPConfig(_model.BaseModelConfig):
             object.__setattr__(self, "max_token_len", 200 if self.pi05 else 48)
         if self.discrete_state_input is None:
             object.__setattr__(self, "discrete_state_input", self.pi05)
+        if self.state_dim is None:
+            object.__setattr__(self, "state_dim", self.action_dim)
 
     @property
     def image_keys(self) -> tuple[str, ...]:
@@ -119,7 +123,7 @@ class LAPConfig(_model.BaseModelConfig):
             observation_spec = CoTObservation(
                 images=dict.fromkeys(self.image_keys, image_spec),
                 image_masks=dict.fromkeys(self.image_keys, image_mask_spec),
-                state=jax.ShapeDtypeStruct([batch_size, self.action_dim], jnp.float32),
+                state=jax.ShapeDtypeStruct([batch_size, self.state_dim], jnp.float32),
                 tokenized_prompt=jax.ShapeDtypeStruct([batch_size, self.max_token_len], jnp.int32),
                 tokenized_prompt_mask=jax.ShapeDtypeStruct([batch_size, self.max_token_len], bool),
                 tokenized_langact_mask=jax.ShapeDtypeStruct([batch_size, self.max_token_len], bool),

@@ -20,6 +20,9 @@ OXE_NAMED_MIXTURES: dict[str, list[tuple[str, float]]] = {
         ("viola", 1.0),  # gripper mostly out of view, 135 trajs
         ("molmoact_dataset", 1.0),
     ],
+    "aloha_transfer_cube": [
+        ("aloha_sim_transfer_cube_human", 1.0),
+    ],
     "libero_finetune": [
         ("libero_10_no_noops", 1.0),
         ("libero_spatial_no_noops", 1.0),

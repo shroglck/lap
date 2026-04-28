@@ -11,6 +11,7 @@ from lap.datasets.base_dataset import BaseRobotDataset
 from lap.datasets.output_schema import ObservationBuilder
 from lap.datasets.output_schema import TrajectoryOutputBuilder
 from lap.datasets.registry import needs_wrist_rotation
+from lap.datasets.registry import DatasetConfig
 from lap.datasets.registry import register_dataset
 from lap.datasets.utils.helpers import NormalizationType
 from lap.datasets.utils.helpers import state_encoding_to_type
@@ -258,6 +259,48 @@ class LiberoDataset(SingleOXEDataset):
 
     def chunk_actions(self, traj, action_horizon, action_key="actions"):
         """LIBERO-specific action chunking with zero-padding."""
+        from lap.datasets.utils.tfdata_pipeline import gather_with_padding
+
+        traj_len = tf.shape(traj[action_key])[0]
+        traj[action_key] = gather_with_padding(
+            data=traj[action_key],
+            sequence_length=traj_len,
+            window_size=action_horizon,
+        )
+        return traj
+
+
+@register_dataset(
+    name="aloha_sim_transfer_cube_human",
+    priority=20,
+    config=DatasetConfig(
+        name="aloha_sim_transfer_cube_human",
+        is_bimanual=True,
+        needs_wrist_rotation=False,
+        force_no_wrist_image=True,
+        original_image_size=(640, 480),
+    ),
+)
+class AlohaSimTransferCubeDataset(SingleOXEDataset):
+    """Dataset for the aloha_sim_transfer_cube_human RLDS conversion.
+
+    Only a single top camera is available; wrist image keys are filled with
+    empty strings. State and action are 14D bimanual joint positions.
+    """
+
+    FORCE_NO_WRIST_IMAGE: bool = True
+
+    def _build_observation(self, traj: dict, traj_len: tf.Tensor) -> dict:
+        old_obs = traj["observation"]
+        new_obs = {
+            self.spec.primary_image_key: old_obs["top_image"],
+            self.spec.wrist_image_key: tf.repeat("", traj_len),
+            self.spec.wrist_image_right_key: tf.repeat("", traj_len),
+            "state": tf.cast(old_obs["state"], tf.float32),
+        }
+        return new_obs
+
+    def chunk_actions(self, traj, action_horizon, action_key="actions"):
         from lap.datasets.utils.tfdata_pipeline import gather_with_padding
 
         traj_len = tf.shape(traj[action_key])[0]

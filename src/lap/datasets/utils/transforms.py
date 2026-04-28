@@ -1450,6 +1450,24 @@ def tdroid_dataset_transform(trajectory: dict[str, Any]) -> dict[str, Any]:
     return trajectory
 
 
+def aloha_sim_transfer_cube_dataset_transform(trajectory: dict[str, Any]) -> dict[str, Any]:
+    """Standardize the aloha_sim_transfer_cube_human RLDS dataset.
+
+    The source TFDS has 14D bimanual joint-position actions and states, a single
+    top camera, and no language_instruction field. We inject a fixed task string
+    and produce a zero-valued language_action placeholder (finetune config should
+    set enable_langact_training=False).
+    """
+    traj_len = tf.shape(trajectory["action"])[0]
+
+    trajectory["language_instruction"] = tf.repeat(
+        tf.constant("transfer the cube between the two arms", dtype=tf.string),
+        traj_len,
+    )
+    trajectory["language_action"] = tf.zeros([traj_len, 7], dtype=tf.float32)
+    return trajectory
+
+
 def libero_dataset_transform(trajectory: dict[str, Any]) -> dict[str, Any]:
     # gripper action is in -1 (open)...1 (close) --> clip to 0...1, flip --> +1 = open, 0 = close
     gripper_action = trajectory["action"][:, -1:]
@@ -1745,6 +1763,7 @@ OXE_STANDARDIZATION_TRANSFORMS = {
     "libero_goal_no_noops_quad": libero_dataset_transform,
     "libero_10_no_noops_quad": libero_dataset_transform,
     "libero_combined": libero_dataset_transform,
+    "aloha_sim_transfer_cube_human": aloha_sim_transfer_cube_dataset_transform,
     ### Human Dataset
     "ego4d_split_1": human_dataset_transform,
     "ego4d_split_2": human_dataset_transform,

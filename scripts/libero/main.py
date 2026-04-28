@@ -7,6 +7,7 @@ import logging
 import pathlib
 
 import imageio
+from PIL import Image, ImageDraw, ImageFont
 from libero.libero import benchmark
 from libero.libero import get_libero_path
 from libero.libero.envs import OffScreenRenderEnv
@@ -130,6 +131,7 @@ def eval_libero(args: Args) -> None:
             t = 0
             replay_images = []
             wrist_replay_images = []
+            current_reasoning: str | None = None
             episode_start_time = datetime.datetime.now()
 
             logging.info(f"Starting episode {task_episodes + 1}...")
@@ -148,6 +150,9 @@ def eval_libero(args: Args) -> None:
                         # Query model to get action
                         request = obs_to_request(obs, args.policy_type, img, wrist_img, task_description)
                         response = client.infer(request)
+                        current_reasoning = response.get("reasoning")
+                        if current_reasoning:
+                            logging.info(f"[t={t}] language action: {current_reasoning}")
                         single_action_or_chunk = np.asarray(response["actions"], dtype=np.float32)
                         if single_action_or_chunk.ndim == 1:
                             assert args.policy_type == PolicyType.LAP_AR
@@ -162,9 +167,10 @@ def eval_libero(args: Args) -> None:
                         )
                         action_plan.extend(action_chunk[: args.replan_steps])
 
-                    # Save preprocessed image for replay video
-                    replay_images.append(img)
-                    wrist_replay_images.append(wrist_img)
+                    # Save preprocessed image for replay video, with the current
+                    # language action overlaid for visualization.
+                    replay_images.append(overlay_language_action(img, current_reasoning))
+                    wrist_replay_images.append(overlay_language_action(wrist_img, current_reasoning))
 
                     action = action_plan.popleft()
 
@@ -267,6 +273,56 @@ def _get_libero_env(task, resolution, seed, controller="OSC_POSE"):
     env = OffScreenRenderEnv(**env_args)
     env.seed(seed)  # IMPORTANT: seed seems to affect object positions even when using fixed initial state
     return env, task_description
+
+
+def overlay_language_action(img: np.ndarray, text: str | None, *, scale: int = 2) -> np.ndarray:
+    """Render the model's language-action string onto a frame for visualization.
+
+    Upscales the frame, draws a translucent banner along the bottom, and writes
+    the (wrapped) reasoning text on top. Returns a uint8 RGB array.
+    """
+    if text is None:
+        text = ""
+    pil = Image.fromarray(np.ascontiguousarray(img)).convert("RGB")
+    if scale != 1:
+        pil = pil.resize((pil.width * scale, pil.height * scale), Image.NEAREST)
+    w, h = pil.size
+
+    try:
+        font = ImageFont.truetype("DejaVuSans.ttf", max(10, h // 22))
+    except OSError:
+        font = ImageFont.load_default()
+
+    # Word-wrap to image width.
+    draw = ImageDraw.Draw(pil)
+    words = text.split()
+    lines: list[str] = []
+    current = ""
+    for word in words:
+        candidate = f"{current} {word}".strip()
+        if draw.textlength(candidate, font=font) <= w - 12:
+            current = candidate
+        else:
+            if current:
+                lines.append(current)
+            current = word
+    if current:
+        lines.append(current)
+    if not lines:
+        lines = [""]
+
+    line_h = font.getbbox("Ay")[3] - font.getbbox("Ay")[1] + 4
+    banner_h = line_h * len(lines) + 8
+    overlay = Image.new("RGBA", (w, banner_h), (0, 0, 0, 160))
+    pil.paste(overlay, (0, h - banner_h), overlay)
+
+    draw = ImageDraw.Draw(pil)
+    y = h - banner_h + 4
+    for line in lines:
+        draw.text((6, y), line, fill=(255, 255, 255), font=font)
+        y += line_h
+
+    return np.asarray(pil)
 
 
 def get_images_from_obs(obs, resize_size):

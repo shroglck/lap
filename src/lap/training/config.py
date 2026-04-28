@@ -617,6 +617,20 @@ _CONFIGS = [
         ),
         batch_size=2048,
     ),
+    # Bimanual variant of "lap": 2x7 action dims and a 20-dim state.
+    TrainConfig(
+        name="lap_bimanual",
+        data=RLDSDataConfig(random_base_prob=0.5),
+        model=lap_config.LAPConfig(
+            action_dim=14,
+            state_dim=20,
+            action_horizon=16,
+            max_token_len=180,
+            enable_action_training=True,
+            stop_action_to_vlm_grad=True,
+        ),
+        batch_size=2048,
+    ),
     TrainConfig(
         name="pi05_replicated",
         model=lap_config.LAPConfig(
@@ -827,6 +841,41 @@ _CONFIGS = [
         keep_period=2000,
         num_train_steps=40_001,
         ema_schedule_choice=EmaScheduleChoice(kind="cosine_delayed", start_step=1000),
+    ),
+    TrainConfig(
+        name="lap_aloha_cube",
+        model=lap_config.LAPConfig(
+            action_dim=14,
+            action_horizon=50,
+            max_token_len=180,
+            enable_action_training=True,
+            enable_langact_training=False,
+            stop_action_to_vlm_grad=False,
+            language_loss_weight=0.0,
+            enable_image_augmentation=False,
+        ),
+        data=RLDSDataConfig(
+            shuffle_buffer_size=50_000,
+            repo_id="aloha_sim_transfer_cube_human",
+            asset_id="aloha_sim_transfer_cube_human",
+            data_mix="aloha_transfer_cube",
+            val_fraction=0.0,
+        ),
+        lr_schedule=_optimizer.CosineDecaySchedule(
+            warmup_steps=500,
+            peak_lr=5e-5,
+            decay_steps=30_000,
+            decay_lr=5e-5,
+        ),
+        weight_loader=weight_loaders.WeightLoaderChoice(
+            kind="checkpoint",
+            params_path="checkpoints/lap/params",
+        ),
+        save_interval=2000,
+        keep_period=2000,
+        num_train_steps=30_001,
+        batch_size=32,
+        ema_schedule_choice=EmaScheduleChoice(kind="constant"),
     ),
     *upstream_config._CONFIGS,  # noqa: SLF001
 ]
