@@ -93,6 +93,10 @@ class LAP(_pi0.Pi0):
     def _configure_shared_training_attributes(self, config: _lap_config.LAPConfig) -> None:
         self.pi05 = config.pi05
         self.verbose_mode = config.verbose_mode
+        self.action_expert_mask_prob = float(getattr(config, "action_expert_mask_prob", 0.0))
+        self.action_expert_mask_type = getattr(config, "action_expert_mask_type", "batch")
+        self.action_expert_attend_langact_prob = float(getattr(config, "action_expert_attend_langact_prob", 0.0))
+        self.action_expert_attend_langact_type = getattr(config, "action_expert_attend_langact_type", "sample")
         self.aug_wrist_image = config.aug_wrist_image
         self.enable_image_augmentation = config.enable_image_augmentation
         self.image_keys = config.image_keys
@@ -304,11 +308,15 @@ class LAP(_pi0.Pi0):
         self,
         prefix_mask: at.Bool[at.Array, "b s"],
         observation: CoTObservation | Observation,
+        *,
+        train: bool = False,
+        attend_rng: at.KeyArrayLike | None = None,
     ) -> at.Bool[at.Array, "b s"]:
         """Build prefix mask for action attention, excluding langact tokens.
 
         Action tokens should attend to images + prompt, but NOT langact tokens.
         This creates a mask that is True for images and prompt, False for langact.
+        During training, we can allow action to attend to langact with some probability.
         """
         if observation.tokenized_langact_mask is None:
             return prefix_mask
@@ -321,8 +329,21 @@ class LAP(_pi0.Pi0):
             ],
             axis=1,
         )
+
+        batch_size = prefix_mask.shape[0]
+        attend_mask = jnp.zeros((batch_size, 1), dtype=bool)
+        if train and self.action_expert_attend_langact_prob > 0.0 and attend_rng is not None:
+            if self.action_expert_attend_langact_type == "batch":
+                attend_mask = jax.random.bernoulli(attend_rng, self.action_expert_attend_langact_prob, (1, 1))
+                attend_mask = jnp.broadcast_to(attend_mask, (batch_size, 1))
+            else:
+                attend_mask = jax.random.bernoulli(attend_rng, self.action_expert_attend_langact_prob, (batch_size, 1))
+
+        # If attend_mask is True, we don't mask out langact (so langact_mask_full becomes False)
+        effective_langact_mask = jnp.logical_and(langact_mask_full, jnp.logical_not(attend_mask))
+
         # Return True for images + prompt (non-langact), False for langact
-        return jnp.logical_and(prefix_mask, jnp.logical_not(langact_mask_full))
+        return jnp.logical_and(prefix_mask, jnp.logical_not(effective_langact_mask))
 
     def _build_combined_attention_mask(
         self,
@@ -388,7 +409,7 @@ class LAP(_pi0.Pi0):
         verbose_mode: bool | None = None,
         return_augmented_images: bool = False,
     ) -> dict[str, at.Array]:
-        preprocess_rng, _, noise_rng, time_rng = jax.random.split(rng, 4)
+        preprocess_rng, _, noise_rng, time_rng, attend_rng, action_mask_rng = jax.random.split(rng, 6)
 
         # Use passed verbose_mode if provided, otherwise use class attribute
         effective_verbose_mode = verbose_mode if verbose_mode is not None else self.verbose_mode
@@ -432,7 +453,9 @@ class LAP(_pi0.Pi0):
         )
 
         prefix_mask_action = (
-            self._build_prefix_action_mask(prefix_mask, observation) if self.enable_action_training else prefix_mask
+            self._build_prefix_action_mask(prefix_mask, observation, train=train, attend_rng=attend_rng)
+            if self.enable_action_training
+            else prefix_mask
         )
         combined_mask = self._build_combined_attention_mask(
             prefix_mask,
@@ -562,6 +585,15 @@ class LAP(_pi0.Pi0):
                 action_sample_mask = jnp.logical_and(action_sample_mask, jnp.logical_not(vqa_mask))
             if pred_mask is not None:
                 action_sample_mask = jnp.logical_and(action_sample_mask, jnp.logical_not(pred_mask))
+
+            if train and self.action_expert_mask_prob > 0.0:
+                if self.action_expert_mask_type == "batch":
+                    batch_mask = jax.random.bernoulli(action_mask_rng, self.action_expert_mask_prob, (1,))
+                    batch_mask = jnp.broadcast_to(batch_mask, (batch_size,))
+                else:
+                    batch_mask = jax.random.bernoulli(action_mask_rng, self.action_expert_mask_prob, (batch_size,))
+                action_sample_mask = jnp.logical_and(action_sample_mask, jnp.logical_not(batch_mask))
+
             action_sample_mask_f = action_sample_mask.astype(jnp.float32)
             action_per_sample_loss += self.action_loss_weight * action_loss * action_sample_mask_f
             action_metrics["action_loss"] = jnp.sum(action_loss * action_sample_mask_f) / jnp.maximum(

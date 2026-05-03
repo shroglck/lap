@@ -75,6 +75,12 @@ class LAPConfig(_model.BaseModelConfig):
     # into the VLM expert through cross-attention.
     stop_action_to_vlm_grad: bool = False
 
+    # Probabilities for action expert masking
+    action_expert_mask_prob: float = 0.0
+    action_expert_mask_type: str = "batch"  # "batch" or "sample"
+    action_expert_attend_langact_prob: float = 0.0
+    action_expert_attend_langact_type: str = "sample"  # "batch" or "sample"
+
     def __post_init__(self):
         if self.max_token_len is None:
             object.__setattr__(self, "max_token_len", 200 if self.pi05 else 48)
