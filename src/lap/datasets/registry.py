@@ -101,6 +101,12 @@ class DatasetConfig:
 # =============================================================================
 
 # These can be used when registering datasets
+LANCE_CONFIG = DatasetConfig(
+    name="lance",
+    is_bimanual=True,
+    needs_wrist_rotation=False,
+)
+
 DROID_CONFIG = DatasetConfig(
     name="droid",
     needs_wrist_rotation=True,
@@ -165,6 +171,7 @@ WRIST_ROTATION_PATTERNS: list[str] = [
 # Pre-register configs for datasets that need TFDS version pinning
 # This ensures get_tfds_name_with_version() works even before dataset classes are loaded
 _PRE_REGISTERED_CONFIGS: list[DatasetConfig] = [
+    LANCE_CONFIG,
     DROID_CONFIG,
     FMB_CONFIG,
     DOBBE_CONFIG,

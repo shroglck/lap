@@ -12,6 +12,7 @@ from lap.datasets.registry import ALOHA_CONFIG
 from lap.datasets.registry import BRIDGE_CONFIG
 from lap.datasets.registry import DOBBE_CONFIG
 from lap.datasets.registry import DROID_CONFIG  # Pre-defined configs
+from lap.datasets.registry import LANCE_CONFIG
 from lap.datasets.registry import FMB_CONFIG
 from lap.datasets.registry import GNM_CONFIG
 from lap.datasets.registry import LIBERO_CONFIG
@@ -31,6 +32,7 @@ __all__ = [
     # Configuration class
     "DatasetConfig",
     # Pre-defined configs
+    "LANCE_CONFIG",
     "DROID_CONFIG",
     "FMB_CONFIG",
     "DOBBE_CONFIG",
